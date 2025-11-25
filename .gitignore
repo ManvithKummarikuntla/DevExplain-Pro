@@ -1,28 +1,29 @@
-# Python
+# Virtual environments
+.venv/
+venv/
+
+# Python cache
 __pycache__/
 *.pyc
 
-# Virtual environments
-.venv/
-env/
-venv/
-
-# Build / Installer
-dist/
+# Build files
 build/
-installer/
-*.exe
+dist/
+*.spec
 
-# ML / DL models (too large)
-models/
-app/dl_models/*.keras
-app/dl_models/*.h5
-app/dl_models/*.pkl
-app/dl_models/*.joblib
+# Large binaries
+*.dll
+*.pyd
+*.whl
+*.zip
+*.tar.gz
+*.rar
+*.7z
 
-# Logs
-*.log
+# Data
+*.db
+*.sqlite
 
-# OS files
-Thumbs.db
+# System files
 .DS_Store
+Thumbs.db

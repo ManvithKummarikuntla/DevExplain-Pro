@@ -1,0 +1,13 @@
+numpy
+pandas
+scikit-learn
+tensorflow
+joblib
+requests
+regex
+tk
+psutil
+#If you get TensorFlow install issue on Windows
+#tensorflow==2.13.0
+#OR CPU-only version:
+#pip install tensorflow-cpu
