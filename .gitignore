@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environments
+.venv/
+env/
+venv/
+
+# Build / Installer
+dist/
+build/
+installer/
+*.exe
+
+# ML / DL models (too large)
+models/
+app/dl_models/*.keras
+app/dl_models/*.h5
+app/dl_models/*.pkl
+app/dl_models/*.joblib
+
+# Logs
+*.log
+
+# OS files
+Thumbs.db
+.DS_Store
