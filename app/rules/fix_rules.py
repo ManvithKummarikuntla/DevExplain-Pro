@@ -1,56 +1,64 @@
 # app/rules/fix_rules.py
-
 """
-Static fix suggestions for each error category.
-Used by fixer_agent when ML/DL + rules identify the error.
+Static, taxonomy-based fix suggestions.
+Fixer Agent will extend these with deeper logic.
 """
 
 RULE_FIXES = {
     "DockerBuildError": [
         "Check disk usage with `docker system df`.",
-        "Clean unused images and layers with `docker system prune -af`.",
-        "Ensure Dockerfile syntax is correct.",
-        "Check base image availability and architecture compatibility.",
+        "Clean unused layers using `docker system prune -af`.",
+        "Ensure COPY source paths exist inside build context.",
+        "Verify Dockerfile syntax and indentation.",
+        "Run build without cache: `docker build --no-cache -t app .`",
     ],
 
     "DockerDaemonError": [
         "Verify Docker daemon is running: `systemctl status docker`.",
-        "Restart Docker service if necessary.",
-        "Ensure user is in docker group: `sudo usermod -aG docker $USER`.",
-        "If using Docker Desktop, confirm it is running.",
+        "Restart Docker Desktop / Docker Engine.",
+        "Ensure your user is in the docker group: `sudo usermod -aG docker $USER`.",
     ],
 
-    "DependencyError": [
-        "Verify version compatibility in package files.",
-        "Check for missing modules or external repos.",
-        "Clear cache and reinstall dependencies.",
-        "Check internet or registry access issues.",
+    "ContainerStartError": [
+        "Check container logs: `docker logs <container>` or `kubectl logs <pod>`.",
+        "Verify Dockerfile ENTRYPOINT and CMD are correct.",
+        "Ensure required environment variables are provided.",
+        "Clean stale docker images: `docker system prune -af`.",
+        "Check image architecture compatibility (amd64 / arm64).",
     ],
 
     "YamlSyntaxError": [
-        "Validate YAML structure using yamllint.",
+        "Validate YAML using `yamllint`.",
         "Fix indentation levels.",
         "Ensure colons and hyphens are properly placed.",
-        "Check missing required keys in YAML.",
+        "Confirm required keys are present.",
     ],
 
     "AuthError": [
-        "Verify authentication tokens or credentials.",
-        "Refresh expired OAuth keys.",
+        "Verify token/credentials are correct.",
+        "Refresh OAuth tokens.",
         "Ensure correct permission scopes.",
-        "Check environment variables storing secrets.",
+        "Check environment variables for secrets.",
+        "`gh auth login` or `docker login` if applicable.",
+    ],
+
+    "DependencyError": [
+        "Check dependency names and versions.",
+        "Upgrade pip: `pip install --upgrade pip setuptools wheel`.",
+        "Clear npm/yarn/pnpm caches.",
+        "Delete lockfiles and reinstall dependencies.",
     ],
 
     "TimeoutError": [
-        "Optimize long-running steps.",
-        "Increase timeout limit in CI pipeline.",
-        "Check external network latency.",
+        "Increase timeout in CI/CD pipeline settings.",
+        "Investigate network latency or slow operations.",
     ],
 
     "TestFailure": [
-        "Re-run failing tests locally to reproduce.",
-        "Review test assertions and expected values.",
-        "Check recent code changes affecting the test.",
+        "Re-run tests locally using `pytest -vv`.",
+        "Fix failing assertions or incorrect expected values.",
+        "Check mocks/stubs for external dependencies.",
+        "Review code changes related to failing tests.",
     ],
 
     "Unknown": [

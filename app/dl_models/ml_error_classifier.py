@@ -1,60 +1,48 @@
 # app/dl_models/ml_error_classifier.py
 
-"""
-Classical ML classifier for error type prediction.
-Uses:
- - TF-IDF Vectorizer
- - Logistic Regression classifier
- - Label Encoder
-"""
-
 import joblib
-from pathlib import Path
+import os
 
-BASE_DIR = Path(__file__).resolve().parent
+MODEL_DIR = os.path.join("app", "dl_models")   # FIXED PATH
 
-MODEL_PATH = BASE_DIR / "ml_error_classifier.joblib"
-VECTORIZER_PATH = BASE_DIR / "tfidf_vectorizer.joblib"
-LABEL_ENCODER_PATH = BASE_DIR / "label_encoder.joblib"
+ML_MODEL_FILE = os.path.join(MODEL_DIR, "ml_error_classifier.joblib")
+TFIDF_FILE = os.path.join(MODEL_DIR, "tfidf_vectorizer.joblib")
+LABEL_ENCODER_FILE = os.path.join(MODEL_DIR, "label_encoder.joblib")
 
-# Global loaded models
-_model = None
-_vectorizer = None
-_label_encoder = None
-
-
-def _load_components():
-    """Load ML model, vectorizer, and label encoder only once."""
-    global _model, _vectorizer, _label_encoder
-
-    if _model is None:
-        if MODEL_PATH.exists():
-            _model = joblib.load(MODEL_PATH)
-
-    if _vectorizer is None:
-        if VECTORIZER_PATH.exists():
-            _vectorizer = joblib.load(VECTORIZER_PATH)
-
-    if _label_encoder is None:
-        if LABEL_ENCODER_PATH.exists():
-            _label_encoder = joblib.load(LABEL_ENCODER_PATH)
+ml_model = None
+tfidf_vectorizer = None
+label_encoder = None
 
 
-def classify_error(log_text: str):
-    """
-    Returns:
-        label: str
-        confidence: float
-    """
-    _load_components()
+def load_ml_components():
+    global ml_model, tfidf_vectorizer, label_encoder
 
-    if _model is None or _vectorizer is None or _label_encoder is None:
-        return None, 0.0
+    if ml_model is not None and tfidf_vectorizer is not None:
+        return
 
-    X = _vectorizer.transform([log_text])
-    probs = _model.predict_proba(X)[0]
-    pred_index = probs.argmax()
-    pred_label = _label_encoder.inverse_transform([pred_index])[0]
-    confidence = float(probs[pred_index])
+    print("[ML] Loading TF-IDF vectorizer...")
+    tfidf_vectorizer = joblib.load(TFIDF_FILE)
 
-    return pred_label, confidence
+    print("[ML] Loading ML classifier...")
+    ml_model = joblib.load(ML_MODEL_FILE)
+
+    print("[ML] Loading label encoder...")
+    label_encoder = joblib.load(LABEL_ENCODER_FILE)
+
+    print("[ML] ML classifier loaded successfully!")
+
+
+def classify_error(text: str):
+    global ml_model, tfidf_vectorizer, label_encoder
+
+    if ml_model is None or tfidf_vectorizer is None:
+        load_ml_components()
+
+    X = tfidf_vectorizer.transform([text])
+    prob = ml_model.predict_proba(X)[0]
+
+    idx = prob.argmax()
+    confidence = float(prob[idx])
+
+    label = label_encoder.inverse_transform([idx])[0]
+    return label, confidence

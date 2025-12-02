@@ -1,12 +1,11 @@
 # app/agents/fixer_agent.py
 """
-Fixer Agent
------------
-Generates actionable fix suggestions using:
-  • Rule-based suggestions (taxonomy)
-  • Analyzer findings (context-aware)
-  • Optional local LLM (Ollama)
-  • Safe fallback logic
+Fixer Agent (FINAL)
+Adds:
+  • Rule-based fixes
+  • Dependency metadata fixes
+  • Context-aware fixes
+  • Optional LLM fixes
 """
 
 from app.config.settings import USE_LOCAL_LLM
@@ -17,63 +16,98 @@ from app.rules.fix_rules import RULE_FIXES
 def suggest_fix(log_text: str, label: str, analysis: dict):
     if not isinstance(log_text, str):
         log_text = str(log_text)
+
     fixes = []
+    lower = log_text.lower()
 
-    # ---------------------------------------------------
-    # 1. RULE-BASED FIXES (taxonomy driven)
-    # ---------------------------------------------------
-    rule_based = RULE_FIXES.get(label, [])
-    fixes.extend(rule_based)
+    # -------------------------
+    # 1. RULE FIXES
+    # -------------------------
+    fixes.extend(RULE_FIXES.get(label, []))
 
-    # ---------------------------------------------------
-    # 2. ANALYZER FINDINGS (context-aware improvements)
-    # ---------------------------------------------------
+    # -------------------------
+    # 2. MISSING MODULE FIXES
+    # -------------------------
+    if "no module named" in lower:
+        module = lower.split("no module named")[-1].strip()
+        fixes.append(f"Install missing Python module:\n  pip install {module}")
 
+    if "cannot find module" in lower:
+        module = lower.split("cannot find module")[-1].strip()
+        fixes.append(f"Install missing Node.js module:\n  npm install {module}")
+
+    # -------------------------
+    # 3. PERMISSION / PATH / TIMEOUT / DISK
+    # -------------------------
+    if "permission denied" in lower:
+        fixes.append("Make script executable:\n  chmod +x <file>")
+
+    if "file not found" in lower or "filenotfounderror" in lower:
+        fixes.append("Verify file path or create missing file:\n  touch missing.txt")
+
+    if "no space left" in lower:
+        fixes.append("Free disk space:\n  docker system prune -af")
+
+    if "timed out" in lower or "timeout" in lower:
+        fixes.append("Increase timeout duration in CI/CD.")
+
+    # -------------------------
+    # 4. DEPENDENCY METADATA FIXES (pip/npm/yarn/pnpm)
+    # -------------------------
+    if "no matching distribution found" in lower:
+        fixes.append("Check package spelling & version (pip).")
+        fixes.append("Upgrade pip:\n  pip install --upgrade pip setuptools wheel")
+
+    if "could not find a version that satisfies" in lower:
+        fixes.append("Use a valid version published on PyPI.")
+
+    if "unable to resolve dependency tree" in lower:
+        fixes.append("Delete `node_modules` and `package-lock.json` then reinstall.")
+        fixes.append("Try legacy peer deps:\n  npm install --legacy-peer-deps")
+
+    if "npm err! 404" in lower:
+        fixes.append("Package does not exist or is private on NPM.")
+        fixes.append("Verify scope: @org/package")
+
+    if "invalid version" in lower and "npm" in lower:
+        fixes.append("Specify a valid semantic version (e.g. 1.2.3).")
+
+    # -------------------------
+    # 5. CONTEXT (Analyzer)
+    # -------------------------
     findings = analysis.get("findings", [])
     stage = analysis.get("stage", "unknown")
 
-    # Context: Docker daemon down
-    if any("daemon" in f.lower() for f in findings):
-        fixes.append("Ensure Docker daemon is running: `systemctl status docker` or Docker Desktop ON.")
-
-    # Context: Disk full
-    if any("disk" in f.lower() or "space" in f.lower() for f in findings):
-        fixes.append("Free up disk space using `docker system prune -af` or clean CI workspace.")
-
-    # Context: YAML issue
     if any("yaml" in f.lower() for f in findings):
-        fixes.append("Validate YAML file using `yamllint` and fix indentation levels.")
+        fixes.append("Validate YAML syntax:\n  yamllint file.yaml")
 
-    # Context: Network errors
-    if any("connect" in f.lower() or "network" in f.lower() for f in findings):
-        fixes.append("Check proxy, VPN, or firewall rules that might block connections.")
+    if any("docker daemon" in f.lower() for f in findings):
+        fixes.append("Start Docker daemon or Docker Desktop.")
 
-    # Context: NPM-related failure
-    if any("npm" in f.lower() for f in findings):
-        fixes.append("Clear NPM cache using `npm cache clean --force`.")
+    if any("container start" in f.lower() for f in findings):
+        fixes.append("Inspect container logs and entrypoint configuration.")
 
-    # Pipeline stage-specific
     if stage == "build":
-        fixes.append("Enable verbose Docker build logs using `--progress=plain` for analysis.")
+        fixes.append("Use verbose Docker build:\n  docker build --progress=plain .")
 
     if stage == "test":
-        fixes.append("Re-run failed tests locally to reproduce and isolate the issue.")
+        fixes.append("Re-run tests with verbose mode:\n  pytest -vv")
 
     if stage == "deploy":
-        fixes.append("Check cluster context and kubeconfig: `kubectl config view`.")
+        fixes.append("Check Kubernetes context:\n  kubectl config view")
 
-    # ---------------------------------------------------
-    # 3. OPTIONAL LOCAL LLM (Ollama)
-    # ---------------------------------------------------
+    # -------------------------
+    # 6. OPTIONAL LLM
+    # -------------------------
     if USE_LOCAL_LLM:
         llm_fix = call_ollama(log_text, label, stage)
         if llm_fix:
-            fixes.append(llm_fix)
+            fixes.append(f"LLM suggestion: {llm_fix}")
 
-    # ---------------------------------------------------
-    # 4. FAIL-SAFE FALLBACK
-    # ---------------------------------------------------
+    # -------------------------
+    # 7. FAILSAFE
+    # -------------------------
     if not fixes:
-        fixes.append("Review the error log carefully to identify the failing component.")
+        fixes.append("No specific fix found. Review the logs manually.")
 
     return fixes

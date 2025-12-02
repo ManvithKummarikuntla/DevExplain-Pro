@@ -6,122 +6,145 @@ import threading
 import subprocess
 import webbrowser
 
-from app.core.pipeline import run_full_analysis
-from app.config import settings
-from app.security.policy_checker import evaluate_policies
+# Splash imports
+from app.ui.splash_loader import SplashScreen, preload_heavy_components
 
 
-def analyze_logs(input_widget, output_widget):
-    """Runs the DevExplain pipeline in a background thread."""
-    text = input_widget.get("1.0", tk.END).strip()
+# -------------------------------------------------------------------
+# LAZY IMPORTS (do not block UI)
+# -------------------------------------------------------------------
+def lazy_imports():
+    global run_full_analysis, USE_LOCAL_LLM, set_llm_mode, evaluate_policies
+
+    from app.core.pipeline import run_full_analysis
+    from app.config.settings import USE_LOCAL_LLM, set_llm_mode
+    from app.security.policy_checker import evaluate_policies
+
+
+# -------------------------------------------------------------------
+# ANALYSIS
+# -------------------------------------------------------------------
+def analyze_logs(input_box, output_box):
+    text = input_box.get("1.0", tk.END).strip()
+
     if not text:
         messagebox.showinfo("DevExplain Pro", "Please paste CI/CD logs.")
         return
+
+    lazy_imports()
 
     def worker():
         try:
             result = run_full_analysis(text)
         except Exception as e:
-            result = f"❌ An error occurred while analyzing logs:\n{e!r}"
+            result = f"❌ Error occurred: {e!r}"
 
-        output_widget.config(state="normal")
-        output_widget.delete("1.0", tk.END)
-        output_widget.insert(tk.END, result)
-        output_widget.config(state="disabled")
+        output_box.config(state="normal")
+        output_box.delete("1.0", tk.END)
+        output_box.insert(tk.END, result)
+        output_box.config(state="disabled")
 
-    output_widget.config(state="normal")
-    output_widget.delete("1.0", tk.END)
-    output_widget.insert(tk.END, "⏳ Analyzing logs, please wait...\n")
-    output_widget.config(state="disabled")
+    output_box.config(state="normal")
+    output_box.delete("1.0", tk.END)
+    output_box.insert(tk.END, "⏳ Analyzing logs...\n")
+    output_box.config(state="disabled")
 
-    t = threading.Thread(target=worker, daemon=True)
-    t.start()
+    threading.Thread(target=worker, daemon=True).start()
 
 
+# -------------------------------------------------------------------
+# OLLAMA CONTROLS
+# -------------------------------------------------------------------
 def toggle_ollama(var, label):
-    """Switch between Offline ML/DL mode and Local LLM mode."""
-    use_llm = bool(var.get())
-    set_llm_mode(use_llm)
+    lazy_imports()
 
-    if use_llm:
-        label.config(text="Ollama mode: ON (Local LLM active)")
-    else:
-        label.config(text="Ollama mode: OFF (Pure Offline Mode)")
+    set_llm_mode(bool(var.get()))
+    label.config(
+        text="Ollama mode: ON (Local LLM active)" if var.get()
+        else "Ollama mode: OFF (Pure Offline Mode)"
+    )
 
 
 def check_ollama():
-    """Check if 'ollama' CLI is installed."""
     try:
-        completed = subprocess.run(
+        cp = subprocess.run(
             ["ollama", "--version"],
-            capture_output=True,
-            text=True,
-            timeout=5,
+            capture_output=True, text=True, timeout=5
         )
-        if completed.returncode == 0:
-            messagebox.showinfo("Ollama", f"Ollama is installed:\n\n{completed.stdout}")
-        else:
-            raise RuntimeError()
-    except Exception:
-        resp = messagebox.askyesno(
-            "Ollama Not Found",
-            "Ollama is not installed.\nOpen download page?"
-        )
-        if resp:
-            webbrowser.open("https://ollama.com/download")
+        if cp.returncode == 0:
+            messagebox.showinfo("Ollama Installed", cp.stdout)
+            return
+    except:
+        pass
+
+    if messagebox.askyesno("Ollama Missing", "Install Ollama?"):
+        webbrowser.open("https://ollama.com/download")
 
 
-def build_ui():
-    root = tk.Tk()
-    root.title("DevExplain Pro – Offline CI/CD Assistant")
+# -------------------------------------------------------------------
+# OLD UI (exact same layout you liked)
+# -------------------------------------------------------------------
+def build_ui(root):
+    root.title("DevExplain Pro – Offline CI/CD Debugger")
     root.geometry("1000x700")
 
-    main = ttk.Frame(root, padding=10)
+    main = ttk.Frame(root, padding=12)
     main.pack(fill="both", expand=True)
 
-    # INPUT BOX
-    ttk.Label(main, text="Paste CI/CD logs:").pack(anchor="w")
-    input_text = tk.Text(main, height=12, wrap="word")
-    input_text.pack(fill="x", pady=5)
+    ttk.Label(main, text="Paste CI/CD Logs:", font=("Segoe UI", 11)).pack(anchor="w")
 
-    # CONTROLS FRAME
+    input_box = tk.Text(main, height=10, wrap="word")
+    input_box.pack(fill="x", pady=5)
+
     controls = ttk.Frame(main)
     controls.pack(fill="x", pady=5)
 
-    output_text = tk.Text(main, height=20, wrap="word", state="disabled")
+    output_box = tk.Text(main, height=20, wrap="word", state="disabled")
 
     ttk.Button(
-        controls,
-        text="Analyze Logs",
-        command=lambda: analyze_logs(input_text, output_text)
+        controls, text="Analyze Logs",
+        command=lambda: analyze_logs(input_box, output_box)
     ).pack(side="left", padx=5)
 
-    # OLLAMA CHECKBOX
     llm_var = tk.BooleanVar(value=False)
+
+    llm_label = ttk.Label(main, text="Ollama mode: OFF (Pure Offline Mode)")
+
     ttk.Checkbutton(
-        controls,
-        text="Use Local LLM (Ollama)",
-        variable=llm_var,
-        command=lambda: toggle_ollama(llm_var, llm_status),
+        controls, text="Use Local LLM", variable=llm_var,
+        command=lambda: toggle_ollama(llm_var, llm_label)
     ).pack(side="left", padx=5)
 
     ttk.Button(
-        controls,
-        text="Check Ollama",
-        command=check_ollama
+        controls, text="Check Ollama", command=check_ollama
     ).pack(side="left", padx=5)
 
-    # STATUS LABEL
-    llm_status = ttk.Label(main, text="Ollama mode: OFF (Pure Offline Mode)")
-    llm_status.pack(anchor="w", pady=5)
+    llm_label.pack(anchor="w", pady=4)
 
-    # OUTPUT
-    ttk.Label(main, text="Analysis Output:").pack(anchor="w")
-    output_text.pack(fill="both", expand=True)
+    ttk.Label(main, text="Analysis Output:", font=("Segoe UI", 11)).pack(anchor="w")
+    output_box.pack(fill="both", expand=True)
 
     return root
 
 
+# -------------------------------------------------------------------
+# FINAL: SPLASH → LOAD MODELS → SHOW MAIN UI
+# -------------------------------------------------------------------
 if __name__ == "__main__":
-    app = build_ui()
-    app.mainloop()
+    root = tk.Tk()
+    root.withdraw()  # Hide main UI initially
+
+    # Create splash as separate window
+    splash = SplashScreen(tk.Toplevel())
+
+    def loader():
+        preload_heavy_components(splash.update_status)
+        splash.close()
+
+        # Show main UI
+        root.deiconify()
+        build_ui(root)
+
+    threading.Thread(target=loader, daemon=True).start()
+
+    root.mainloop()

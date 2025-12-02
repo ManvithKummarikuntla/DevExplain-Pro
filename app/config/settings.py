@@ -1,27 +1,16 @@
-"""
-Global settings for DevExplain Pro (Version B – High Accuracy).
-"""
+# app/config/settings.py
 
-# -----------------------------
-# LLM SETTINGS
-# -----------------------------
-USE_LOCAL_LLM = False              # User enables via UI
+USE_LOCAL_LLM = False   # default OFF
+
+# Use FAST SMALL MODEL (works on your system)
 OLLAMA_BASE_URL = "http://localhost:11434"
 OLLAMA_MODEL = "llama3.2:1b"
-MAX_LOG_CHARS_FOR_LLM = 1500       # safety limit
 
-# -----------------------------
-# ML & DL MODELS
-# -----------------------------
-ML_MODEL_PATH = "models/error_classifier.joblib"
-ML_VECTORIZER_PATH = "models/error_vectorizer.joblib"
-ML_LABEL_ENCODER_PATH = "models/label_encoder.json"
+# log limit for LLM
+MAX_LOG_CHARS_FOR_LLM = 1200
 
-DL_MODEL_PATH = "models/incident_lstm.keras"
-DL_TOKENIZER_PATH = "models/incident_lstm_tokenizer.json"
-DL_LABEL_ENCODER_PATH = "models/incident_lstm_label_encoder.pkl"
 
-# -----------------------------
-# LOGGING
-# -----------------------------
-MAX_LOG_PREVIEW = 600
+def set_llm_mode(flag: bool):
+    global USE_LOCAL_LLM
+    USE_LOCAL_LLM = bool(flag)
+    print(f"[Settings] USE_LOCAL_LLM set to {USE_LOCAL_LLM}")

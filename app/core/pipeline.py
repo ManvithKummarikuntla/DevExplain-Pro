@@ -13,82 +13,144 @@ from app.agents.analyzer_agent import analyze_issue
 from app.agents.fixer_agent import suggest_fix
 from app.agents.reviewer_agent import review_fix
 
+from app.parsers.json_html_parser import parse_structured_logs
+from app.parsers.dependency_detector import detect_dependency_issue
+
+
+NO_ERROR_KEYWORDS = [
+    "error", "failed", "exception", "traceback", "fatal",
+    "panic", "unable", "segfault", "crash", "timed out",
+]
+
+
+def is_plain_command(text: str) -> bool:
+    common_cmd = ["docker", "kubectl", "pip", "npm", "node", "pytest", "aws", "az", "gcloud"]
+    t = text.strip().lower()
+    return any(t.startswith(c) for c in common_cmd)
+
+
 def run_full_analysis(log_text: str) -> str:
     log_text = (log_text or "").strip()
-    if not log_text:
-        return "Please paste some logs to analyze."
 
-    # --------------------------------------
-    # 0. Security Pre-processing
-    # --------------------------------------
+    # -------------------------
+    # Command handling first
+    # -------------------------
+    if is_plain_command(log_text):
+        return f"""
+🔍 Command Detected  
+This appears to be a CLI command, not an error log.
+
+📘 Command:
+{log_text}
+
+ℹ If this command failed, please paste the full error output.
+"""
+
+    # -------------------------
+    # Structured data handler
+    # -------------------------
+    structured = parse_structured_logs(log_text)
+    if structured:
+        log_text = structured  # Replace with extracted plain text
+
+    # -------------------------
+    # Dependency metadata issues
+    # -------------------------
+    dep_issue = detect_dependency_issue(log_text)
+
+    if dep_issue:
+        return f"""
+🔍 Dependency Resolution Error Detected
+
+📌 Issue Type:
+{dep_issue}
+
+🧠 This is a dependency metadata problem.
+
+🛠 Suggested Fixes:
+  • Verify version numbers in requirements/package.json.
+  • Ensure package name has no typos.
+  • Clean caches:
+      pip: pip cache purge
+      npm: npm cache clean --force
+      yarn: yarn cache clean
+      pnpm: pnpm store prune
+  • Remove lockfiles & reinstall:
+      rm -rf node_modules package-lock.json
+      npm install
+  • Ensure Python/Node version supports the dependency.
+
+🧾 Log Preview:
+{log_text[:400]}
+"""
+
+    # -------------------------
+    # No error signature?
+    # -------------------------
+    lower = log_text.lower()
+    if not any(k in lower for k in NO_ERROR_KEYWORDS):
+        return f"""
+ℹ No obvious error signatures detected.
+
+Input snippet:
+{log_text[:200]}
+
+If you expect a failure, please include:
+  • stacktrace
+  • error lines
+  • CI/CD failure section
+"""
+
+    # -------------------------
+    # Security preprocessing
+    # -------------------------
     cleaned = sanitize_log(log_text)
     redacted_result = redact_secrets(cleaned)
-    redacted = redacted_result["safe_text"]
-    redact_issues = redacted_result["issues"]
+    safe_log = redacted_result["safe_text"]
 
-    policy_result = evaluate_policies(redacted)
-    safe_log = policy_result["safe_text"]
-    policy_issues = policy_result["policy_issues"]
-
+    policy_result = evaluate_policies(safe_log)
+    safe_log = policy_result.get("safe_text", safe_log)
     policy_issues = policy_result.get("policy_issues", [])
-    safe_log = policy_result.get("safe_text", redacted)
 
-    # --------------------------------------
-    # 1. RULE-BASED DETECTION
-    # --------------------------------------
-    rule_label = detect_error_by_rules(safe_log)   # FIXED HERE
-
-    # --------------------------------------
-    # 2. ML & Deep Learning Predictions
-    # --------------------------------------
+    # -------------------------
+    # RULES → ML → DL
+    # -------------------------
+    rule_label = detect_error_by_rules(safe_log)
     ml_label, ml_conf = classify_error(safe_log)
     dl_label, dl_conf = classify_incident_deep(safe_log)
 
-    # ------------------------------------------
-    # 4. FUSION LAYER
-    # ------------------------------------------
+    # Fusion
     candidates = []
-    if rule_label:
-        candidates.append(("RULE", rule_label, 1.00))
-    if dl_label:
-        candidates.append(("DL", dl_label, dl_conf))
-    if ml_label:
-        candidates.append(("ML", ml_label, ml_conf))
+    if rule_label: candidates.append(("RULE", rule_label, 1.0))
+    if ml_label:   candidates.append(("ML", ml_label, ml_conf))
+    if dl_label:   candidates.append(("DL", dl_label, dl_conf))
 
     candidates.sort(key=lambda x: x[2], reverse=True)
     final_label = candidates[0][1] if candidates else "Unknown"
 
-    # ------------------------------------------
-    # 5. ANALYZER
-    # ------------------------------------------
+    # -------------------------
+    # Analyzer
+    # -------------------------
     analysis = analyze_issue(safe_log, final_label)
 
-    # ------------------------------------------
-    # 6. FIXER AGENT
-    # ------------------------------------------
+    # -------------------------
+    # Fixer
+    # -------------------------
     fixes = suggest_fix(safe_log, final_label, analysis)
     sandbox_results = validate_fix_commands(fixes)
 
-    # ------------------------------------------
-    # 7. REVIEWER
-    # ------------------------------------------
-    review = review_fix(
-        log_text=safe_log,
-        label=final_label,
-        analysis=analysis,
-        fixes=fixes
-    )
+    # -------------------------
+    # Reviewer
+    # -------------------------
+    review = review_fix(safe_log, final_label, analysis, fixes)
 
-    # ------------------------------------------
-    # 8. OUTPUT
-    # ------------------------------------------
-    result = f"""
+    return f"""
 🔍 DevExplain Pro – Analysis
 
 🚦 Final interpreted error type: **{final_label}**
 
-🧠 ML prediction: {ml_label} ({ml_conf:.2%})  
-🤖 DL prediction: {dl_label} ({dl_conf:.2%})  
+🧠 ML prediction: {ml_label} ({ml_conf:.2%})
+🤖 DL prediction: {dl_label} ({dl_conf:.2%})
 
 📌 Key Findings:
 {chr(10).join("  • " + f for f in analysis["findings"])}
@@ -99,12 +161,16 @@ def run_full_analysis(log_text: str) -> str:
 {chr(10).join("  • " + f for f in fixes)}
 
 🔒 Security Review:
-{chr(10).join("  • " + issue for issue in policy_issues) if policy_issues else "  • No security issues detected."}
+{chr(10).join("  • " + p for p in policy_issues) if policy_issues else "  • No security issues detected."}
 
 🛡 Sandbox Validation:
-{chr(10).join("  " + s for s in sandbox_results)}
+{chr(10).join("  " + x for x in sandbox_results)}
+
+🧪 Reviewer Summary:
+  • Risk level: {review['risk_level']}
+  • Coverage: {review['coverage_comment']}
+  • Safety: {review['safety_comment']}
 
 🧾 Log Preview:
 {safe_log[:600]}
 """
-    return result

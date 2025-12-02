@@ -1,82 +1,63 @@
 # app/agents/analyzer_agent.py
 """
 Analyzer Agent
---------------
-Reads the cleaned log and extracts:
- - Findings (what the log indicates)
- - Pipeline stage (build/test/deploy/unknown)
- - Additional signal keywords (used by Fixer Agent)
-
-This agent is rule-based so that even if ML/DL models fail,
-we ALWAYS have a deterministic analysis layer.
+Extracts findings + pipeline stage for better fix generation.
 """
 
 import re
 
-
 def analyze_issue(log_text: str, label: str):
-    # Ensure log_text is always a string
     if not isinstance(log_text, str):
         log_text = str(log_text)
 
     findings = []
-    text = log_text.lower()
+    t = log_text.lower()
 
-
-    # ------------------------------------------
-    # 1. Pattern-based Findings
-    # ------------------------------------------
-
-    if "docker" in text:
+    # Docker
+    if "docker" in t:
         findings.append("Docker-related failure detected.")
 
-    if "docker daemon" in text or "docker.sock" in text:
+    if "docker daemon" in t or "docker.sock" in t:
         findings.append("Docker daemon connectivity issue.")
 
-    if "permission denied" in text:
-        findings.append("Permission issue detected.")
+    if "failed to start container" in t or "container failed" in t:
+        findings.append("Container start failure detected.")
 
-    if "timeout" in text or "timed out" in text:
-        findings.append("Timeout or slow job detected.")
-
-    if "yaml" in text or "mapping values" in text:
-        findings.append("YAML formatting or indentation issue.")
-
-    if "npm err" in text or "node" in text:
-        findings.append("NPM or Node.js dependency problem.")
-
-    if "cannot connect" in text or "connection refused" in text:
-        findings.append("Network or connectivity failure.")
-
-    if "failed to solve" in text:
+    if "failed to solve" in t:
         findings.append("Docker build layer failed to execute.")
 
-    if "no space left" in text:
-        findings.append("Agent disk is full (storage exhausted).")
+    if "no space left" in t:
+        findings.append("Agent disk is full.")
 
-    if "invalid" in text or "unexpected" in text:
-        findings.append("Unexpected or invalid configuration detected.")
+    # YAML
+    if "yaml" in t or "mapping values" in t:
+        findings.append("YAML formatting or indentation issue.")
 
-    # If ML label detected a type, include it in findings
+    # NPM/Node
+    if "npm err" in t or "node" in t:
+        findings.append("NPM or Node.js dependency problem.")
+
+    # Network
+    if "connection refused" in t or "cannot connect" in t:
+        findings.append("Network or connectivity failure.")
+
+    # Permission
+    if "permission denied" in t:
+        findings.append("Permission issue detected.")
+
+    # ML/DL label
     if label:
         findings.append(f"ML/DL classification suggests: {label}")
 
-    # ------------------------------------------
-    # 2. Stage Detection (very important)
-    # ------------------------------------------
-
-    if "build" in text or "docker build" in text:
+    # Pipeline stage detection
+    if "docker build" in t or "build" in t:
         stage = "build"
-    elif "test" in text or "pytest" in text or "assert" in text:
+    elif "pytest" in t or "test" in t:
         stage = "test"
-    elif "deploy" in text or "kubectl" in text or "helm" in text:
+    elif "kubectl" in t or "deploy" in t or "helm" in t:
         stage = "deploy"
     else:
         stage = "unknown"
-
-    # ------------------------------------------
-    # 3. Output Structure
-    # ------------------------------------------
 
     return {
         "findings": findings,
