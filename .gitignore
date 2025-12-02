@@ -1,29 +1,10 @@
-# Virtual environments
-.venv/
-venv/
-
-# Python cache
-__pycache__/
-*.pyc
-
-# Build files
-build/
-dist/
-*.spec
-
-# Large binary files
-*.dll
-*.pyd
-*.whl
-*.zip
-*.tar.gz
-*.rar
-*.7z
-
-# Data
-*.db
-*.sqlite
-
-# System files
-.DS_Store
-Thumbs.db
+models/
+*.keras
+*.pkl
+*.joblib
+*.json
+*.exe
+installer/installer/
+Error Logs.docx
+project_tree.txt
+~$*.docx
