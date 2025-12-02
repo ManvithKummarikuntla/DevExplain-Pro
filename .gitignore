@@ -1,10 +1,12 @@
+# Huge files to ignore
+data/
 models/
+dist/
+installer/installer/
 *.keras
+*.json
+*.csv
+*.exe
+*.dll
 *.pkl
 *.joblib
-*.json
-*.exe
-installer/installer/
-Error Logs.docx
-project_tree.txt
-~$*.docx
