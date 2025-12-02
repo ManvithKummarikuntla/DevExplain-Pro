@@ -1,12 +1,16 @@
-# Huge files to ignore
+# Ignore huge folders
 data/
 models/
 dist/
 installer/installer/
+
+# Ignore large file types
 *.keras
 *.json
 *.csv
 *.exe
 *.dll
 *.pkl
+*.h5
 *.joblib
+*.bin
