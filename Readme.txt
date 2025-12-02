@@ -1,194 +1,56 @@
-# DevExplain Pro – Offline Multi-Agent GenAI CI/CD Debugging System
-
-DevExplain Pro is an **offline, secure, multi-agent GenAI framework** designed to
-analyze CI/CD pipeline logs, classify errors, diagnose failures, and generate
-actionable fixes using:
-
-- **Rule-Engine Taxonomy**
-- **Machine Learning Error Classifier (TF-IDF + Logistic Regression)**
-- **Deep Learning LSTM Classifier**
-- **Generative Fixer Agent (optional Local LLM via Ollama)**
-- **Security Policy & Secret Redaction**
-- **Sandbox Command Validator**
-- **Multi-Agent Pipeline (Analyzer → Fixer → Reviewer)**
-- **Desktop UI (Tkinter)**
-
-This system works **fully offline**, optionally enhanced with local LLMs.
+# 🚀 DevExplain Pro  
+### Offline Multi-Agent GenAI CI/CD Debugging System  
+**By KAK Technologies**
 
 ---
 
-## 📦 Project Structure
+## 📌 Overview  
+DevExplain Pro is a next-generation **AI-powered debugging assistant** designed to analyze CI/CD logs, identify root-cause issues, and generate accurate fixes — all while running fully **offline** using local LLMs from Ollama.
 
-DevExplain_Pro/
-│
-├── app/
-│ ├── agents/
-│ │ ├── analyzer_agent.py
-│ │ ├── fixer_agent.py
-│ │ ├── reviewer_agent.py
-│ │ └── ollama_client.py (optional)
-│ │
-│ ├── core/
-│ │ └── pipeline.py
-│ │
-│ ├── dl_models/
-│ │ ├── train_ml_classifier.py
-│ │ ├── train_lstm_classifier.py
-│ │ ├── ml_error_classifier.py
-│ │ └── deep_incident_classifier.py
-│ │
-│ ├── rules/
-│ │ ├── error_rules.py
-│ │ └── fix_rules.py
-│ │
-│ ├── security/
-│ │ ├── sanitizer.py
-│ │ ├── secret_redactor.py
-│ │ ├── policy_checker.py
-│ │ └── sandbox.py
-│ │
-│ ├── config/
-│ │ └── settings.py
-│ │
-│ └── desktop_ui.py
-│
-├── data/
-│ └── all_incidents_merged.csv
-│
-├── models/
-│ ├── ml_error_classifier.joblib
-│ ├── tfidf_vectorizer.joblib
-│ ├── label_encoder.joblib
-│ ├── incident_lstm.keras
-│ ├── incident_lstm_tokenizer.json
-│ └── incident_lstm_label_encoder.pkl
-│
-├── requirements.txt
-└── README.md
-
+The system is powered by a **multi-agent intelligence pipeline** (Analyzer → Fixer → Reviewer), a rule-based validation sandbox, and secure log sanitization. DevExplain Pro dramatically reduces DevOps debugging time by providing fast, accurate, and human-readable explanations.
 
 ---
 
-## 🧠 How DevExplain Pro Works
+## 🧠 Key Features  
+- **Multi-Agent GenAI Reasoning**  
+  - Analyzer Agent → Identifies root cause  
+  - Fixer Agent → Suggests actionable fixes  
+  - Reviewer Agent → Validates and critiques
 
-### 1️⃣ **Input → Sanitizer**
-- Removes ANSI noise
-- Blocks prompt injection
-- Deletes control characters
-- Normalizes logs
+- **Offline LLM Support (Ollama)**  
+  - Runs without internet for enterprise security  
+  - Uses fast local models for low-latency debugging  
 
-### 2️⃣ **Secret Redactor**
-Before logs reach any ML/DL/LLM:
-- Removes passwords, API keys, tokens, AWS secrets
+- **CI/CD-Focused Debugging**  
+  - Docker errors  
+  - YAML syntax issues  
+  - Dependency conflicts  
+  - Build failures  
+  - Git issues  
+  - Python / Node / Java build logs  
 
-### 3️⃣ **Policy Checker**
-Flags:
-- Dangerous commands  
-- Forbidden keywords  
-- Security violations  
+- **Security-Centric Design**  
+  - Secret sanitizer  
+  - API key masking  
+  - Sensitive data removal  
+  - Offline execution — no data leaves machine  
 
-### 4️⃣ **Rule Engine**
-Fastest & highest-precision detector  
-(Determines error type via taxonomy patterns)
+- **Validation Sandbox**  
+  - YAML validation  
+  - Dockerfile linting  
+  - Rule-based consistency checks  
 
-### 5️⃣ **Machine Learning Classifier**
-TF-IDF + Logistic Regression  
-Predicts 12 customizable error categories.
+- **SQLite Memory Layer**  
+  - Stores past incidents  
+  - Enables smarter analysis over time  
 
-### 6️⃣ **Deep LSTM Classifier**
-Deep contextual classification using sequential learning.
-
-### 7️⃣ **Fusion Layer**
-Chooses final label using:
-RULES → highest
-DL model
-ML model
-
-### 8️⃣ **Analyzer Agent (GenAI Reasoning)**
-Extracts:
-- Findings  
-- Pipeline stage  
-- Symptoms  
-
-### 9️⃣ **Fixer Agent (GenAI Generative Output)**
-- Rule-based fixes  
-- Context fixes  
-- Stage-aware fixes  
-- Optional *generative LLM fixes* using Ollama
-
-### 🔟 **Reviewer Agent**
-Validates:
-- correctness  
-- safety  
-- alignment with logs  
+- **Modern UI Options**  
+  - Desktop app (Tkinter/Installer)  
+  - CLI mode  
+  - Streamlit interface (optional)  
 
 ---
 
-## 🖥 Desktop UI (Tkinter)
+## 🏗 Architecture
 
-- Paste logs  
-- Click *Analyze Logs*  
-- Optionally enable Local LLM mode (Ollama)  
-- Instant multi-agent debugging pipeline  
-
----
-
-## 🧪 Training
-
-### Train ML classifier:
-python app/dl_models/train_ml_classifier.py
-
-### Train LSTM classifier:
-python app/dl_models/train_lstm_classifier.py
-
-
-Models are saved automatically in `/models`.
-
----
-
-## 🚀 Running the App
-
-set PYTHONPATH=.
-python app/desktop_ui.py
-
-
----
-
-# 🛠 Building the EXE (PyInstaller)
-
-## Install PyInstaller:
-pip install pyinstaller
-
-
-## Build the EXE:
-
-Run this from the root:
-pyinstaller --noconsole --onefile --add-data "models;models" --add-data "app;app" app/desktop_ui.py
-
-### If you need icon:
-pyinstaller --onefile --noconsole --icon=icon.ico --add-data "models;models" --add-data "app;app" app/desktop_ui.py
-
-The EXE will appear in:
-dist/desktop_ui.exe
-
-### ⚠ Important:
-TensorFlow is heavy.
-
-If EXE becomes too large → I can give you a **TensorFlow-lite** or **ONNX** version.  
-Tell me if you want that.
-
----
-
-# ✔ requirements.txt (FINAL)
-
-Use this exact file:
-
-numpy
-pandas
-scikit-learn
-tensorflow
-joblib
-tk
-jsonschema
-pyyaml
-regex
+### **High-Level Pipeline**
