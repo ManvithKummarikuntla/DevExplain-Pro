@@ -1,17 +1,17 @@
-# 🚀 DevExplain Pro  
+# DevExplain Pro  
 ### Offline Multi-Agent GenAI CI/CD Debugging System  
 **By KAK Technologies**
 
 ---
 
-## 📌 Overview  
+## Overview  
 DevExplain Pro is a next-generation **AI-powered debugging assistant** designed to analyze CI/CD logs, identify root-cause issues, and generate accurate fixes — all while running fully **offline** using local LLMs from Ollama.
 
 The system is powered by a **multi-agent intelligence pipeline** (Analyzer → Fixer → Reviewer), a rule-based validation sandbox, and secure log sanitization. DevExplain Pro dramatically reduces DevOps debugging time by providing fast, accurate, and human-readable explanations.
 
 ---
 
-## 🧠 Key Features  
+## Key Features  
 - **Multi-Agent GenAI Reasoning**  
   - Analyzer Agent → Identifies root cause  
   - Fixer Agent → Suggests actionable fixes  
@@ -51,6 +51,6 @@ The system is powered by a **multi-agent intelligence pipeline** (Analyzer → F
 
 ---
 
-## 🏗 Architecture
+## Architecture
 
 ### **High-Level Pipeline**
